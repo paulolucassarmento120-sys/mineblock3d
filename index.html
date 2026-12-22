@@ -722,10 +722,11 @@ addEventListener('wheel',e=>{if(cur&&!invOpen)cycle(e.deltaY>0?1:-1)},{passive:t
 let lookId=null,lp=null;
 let tapStart=null,tapMoved=false,tapTimer=0,touchBreaking=false;
 cv.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'){lastTouchT=performance.now();e.preventDefault()}if(e.pointerType==='mouse'||!cur||dead||invOpen)return;lookId=e.pointerId;lp={x:e.clientX,y:e.clientY};tapStart={x:e.clientX,y:e.clientY};tapMoved=false;touchBreaking=false;
+ try{cv.setPointerCapture(e.pointerId)}catch(_){}
  clearTimeout(tapTimer);const id=e.pointerId;tapTimer=setTimeout(()=>{if(!tapMoved&&lookId===id){touchBreaking=true;startBreak()}},mode==='creative'?450:260);
- try{cv.setPointerCapture(e.pointerId)}catch(_){}});
-cv.addEventListener('pointermove',e=>{if(e.pointerId!==lookId||!lp)return;if(tapStart&&!tapMoved&&Math.hypot(e.clientX-tapStart.x,e.clientY-tapStart.y)>20){tapMoved=true;clearTimeout(tapTimer)}look((e.clientX-lp.x)*1.6,(e.clientY-lp.y)*1.6);lp={x:e.clientX,y:e.clientY}});
-const endLook=e=>{if(e.pointerId===lookId){clearTimeout(tapTimer);if(touchBreaking){holding=false;touchBreaking=false}else if(!tapMoved&&e.type==='pointerup'&&cur&&!dead&&!invOpen)place();lookId=null;lp=null;tapStart=null}};cv.addEventListener('pointerup',endLook);cv.addEventListener('pointercancel',endLook);
+});
+cv.addEventListener('pointermove',e=>{if(e.pointerId!==lookId||!lp)return;e.preventDefault();if(tapStart&&!tapMoved&&Math.hypot(e.clientX-tapStart.x,e.clientY-tapStart.y)>20){tapMoved=true;clearTimeout(tapTimer)}look((e.clientX-lp.x)*1.6,(e.clientY-lp.y)*1.6);lp={x:e.clientX,y:e.clientY}});
+const endLook=e=>{if(e.pointerId===lookId){clearTimeout(tapTimer);if(touchBreaking){holding=false;touchBreaking=false}else if(!tapMoved&&e.type==='pointerup'&&cur&&!dead&&!invOpen)place();try{if(cv.hasPointerCapture(e.pointerId))cv.releasePointerCapture(e.pointerId)}catch(_){}lookId=null;lp=null;tapStart=null}};cv.addEventListener('pointerup',endLook);cv.addEventListener('pointercancel',endLook);
 // on-screen D-pad (each arrow is its own touch, so diagonals and multi-touch work)
 const press={};
 function setDir(){let f=0,sd=0;for(const k in press){f+=press[k][0];sd+=press[k][1]}joy.f=Math.max(-1,Math.min(1,f));joy.s=Math.max(-1,Math.min(1,sd))}
