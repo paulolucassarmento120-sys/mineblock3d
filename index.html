@@ -719,14 +719,22 @@ cv.addEventListener('mousedown',e=>{if(!cur||dead||performance.now()-lastTouchT<
 addEventListener('mouseup',()=>{drag=false;holding=false;placing=false});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('wheel',e=>{if(cur&&!invOpen)cycle(e.deltaY>0?1:-1)},{passive:true});
-let lookId=null,lp=null;
-let tapStart=null,tapMoved=false,tapTimer=0,touchBreaking=false;
-cv.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'){lastTouchT=performance.now();e.preventDefault()}if(e.pointerType==='mouse'||!cur||dead||invOpen)return;lookId=e.pointerId;lp={x:e.clientX,y:e.clientY};tapStart={x:e.clientX,y:e.clientY};tapMoved=false;touchBreaking=false;
- try{cv.setPointerCapture(e.pointerId)}catch(_){}
- clearTimeout(tapTimer);const id=e.pointerId;tapTimer=setTimeout(()=>{if(!tapMoved&&lookId===id){touchBreaking=true;startBreak()}},mode==='creative'?450:260);
-});
-cv.addEventListener('pointermove',e=>{if(e.pointerId!==lookId||!lp)return;e.preventDefault();if(tapStart&&!tapMoved&&Math.hypot(e.clientX-tapStart.x,e.clientY-tapStart.y)>20){tapMoved=true;clearTimeout(tapTimer)}look((e.clientX-lp.x)*1.6,(e.clientY-lp.y)*1.6);lp={x:e.clientX,y:e.clientY}});
-const endLook=e=>{if(e.pointerId===lookId){clearTimeout(tapTimer);if(touchBreaking){holding=false;touchBreaking=false}else if(!tapMoved&&e.type==='pointerup'&&cur&&!dead&&!invOpen)place();try{if(cv.hasPointerCapture(e.pointerId))cv.releasePointerCapture(e.pointerId)}catch(_){}lookId=null;lp=null;tapStart=null}};cv.addEventListener('pointerup',endLook);cv.addEventListener('pointercancel',endLook);
+ let lookId=null,lp=null,nativeTouch=false;
+ let tapStart=null,tapMoved=false,tapTimer=0,touchBreaking=false;
+ function beginLook(id,x,y){if(!cur||dead||invOpen)return;lookId=id;lp={x,y};tapStart={x,y};tapMoved=false;touchBreaking=false;
+  clearTimeout(tapTimer);const id2=id;tapTimer=setTimeout(()=>{if(!tapMoved&&lookId===id2){touchBreaking=true;startBreak()}},mode==='creative'?450:260);
+ }
+ function moveLook(id,x,y){if(id!==lookId||!lp)return;const dx=x-lp.x,dy=y-lp.y;if(tapStart&&!tapMoved&&Math.hypot(x-tapStart.x,y-tapStart.y)>20){tapMoved=true;clearTimeout(tapTimer)}look(dx*1.6,dy*1.6);lp={x,y}}
+ function endLook(id,type='pointerup'){if(id===lookId){clearTimeout(tapTimer);if(touchBreaking){holding=false;touchBreaking=false}else if(!tapMoved&&(type==='pointerup'||type==='touchend')&&cur&&!dead&&!invOpen)place();try{if(cv.hasPointerCapture&&cv.hasPointerCapture(id))cv.releasePointerCapture(id)}catch(_){}lookId=null;lp=null;tapStart=null}}
+ cv.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'){lastTouchT=performance.now();e.preventDefault()}if(e.pointerType==='mouse'||nativeTouch||!cur||dead||invOpen)return;beginLook(e.pointerId,e.clientX,e.clientY);
+  try{cv.setPointerCapture(e.pointerId)}catch(_){}
+  });
+ cv.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')e.preventDefault();moveLook(e.pointerId,e.clientX,e.clientY)});
+ cv.addEventListener('pointerup',e=>endLook(e.pointerId,'pointerup'));cv.addEventListener('pointercancel',e=>endLook(e.pointerId,'pointercancel'));
+ cv.addEventListener('touchstart',e=>{if(!cur||dead||invOpen)return;nativeTouch=true;lastTouchT=performance.now();e.preventDefault();const t=e.changedTouches[0];beginLook(t.identifier,t.clientX,t.clientY)},{passive:false});
+ cv.addEventListener('touchmove',e=>{if(!nativeTouch)return;e.preventDefault();const t=[...e.touches].find(t=>t.identifier===lookId)||e.touches[0];if(t)moveLook(t.identifier,t.clientX,t.clientY)},{passive:false});
+ cv.addEventListener('touchend',e=>{if(!nativeTouch)return;e.preventDefault();const t=e.changedTouches[0];endLook(t.identifier,'touchend');if(!e.touches.length)nativeTouch=false},{passive:false});
+ cv.addEventListener('touchcancel',e=>{if(!nativeTouch)return;const t=e.changedTouches[0];endLook(t.identifier,'touchcancel');nativeTouch=false},{passive:false});
 // on-screen D-pad (each arrow is its own touch, so diagonals and multi-touch work)
 const press={};
 function setDir(){let f=0,sd=0;for(const k in press){f+=press[k][0];sd+=press[k][1]}joy.f=Math.max(-1,Math.min(1,f));joy.s=Math.max(-1,Math.min(1,sd))}
